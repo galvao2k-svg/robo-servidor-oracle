@@ -1,0 +1,43 @@
+name: Tentar criar servidor Oracle
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: robo-servidor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  tentar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet oci
+      - id: robo
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          OCI_REGION: sa-saopaulo-1
+        run: python tentar.py
+      - if: steps.robo.outputs.criado == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: "SERVIDOR CRIADO na Oracle",
+              body: "O robô conseguiu criar o servidor-consultorio. Avise o Claude para seguir com a instalação. Depois, desative este fluxo em Actions > Tentar criar servidor Oracle > Disable workflow."
+            })
