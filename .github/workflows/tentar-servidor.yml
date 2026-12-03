@@ -1,4 +1,7 @@
-# Agendamento reativado em 02/12/2026
+# 03/12/2026: o agendamento do GitHub nunca disparou. Agora o robo gira sozinho:
+# cada rodada tenta por ate ~5h30 e, se nao conseguir, dispara a proxima rodada
+# com a chave interna do proprio GitHub (sem token pessoal).
+# Para parar: Actions > Tentar criar servidor Oracle > ... > Disable workflow.
 name: Tentar criar servidor Oracle
 
 on:
@@ -13,11 +16,12 @@ concurrency:
 permissions:
   contents: read
   issues: write
+  actions: write
 
 jobs:
   tentar:
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,7 +35,16 @@ jobs:
           OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
           OCI_KEY: ${{ secrets.OCI_KEY }}
           OCI_REGION: sa-saopaulo-1
-        run: python tentar.py
+        run: |
+          fim=$(( $(date +%s) + 330*60 ))
+          rodada=1
+          while [ "$(date +%s)" -lt "$fim" ]; do
+            echo "=== Rodada $rodada ($(date -u +%H:%M) UTC) ==="
+            python tentar.py || echo "Falha nesta rodada; tenta de novo."
+            if grep -Eq '^criado=(true|ja_existe)$' "$GITHUB_OUTPUT"; then break; fi
+            rodada=$((rodada+1))
+            sleep 300
+          done
       - if: steps.robo.outputs.criado == 'true'
         uses: actions/github-script@v7
         with:
@@ -42,3 +55,7 @@ jobs:
               title: "SERVIDOR CRIADO na Oracle",
               body: "O robô conseguiu criar o servidor-consultorio. Avise o Claude para seguir com a instalação. Depois, desative este fluxo em Actions > Tentar criar servidor Oracle > Disable workflow."
             })
+      - if: ${{ !cancelled() && steps.robo.outputs.criado != 'true' && steps.robo.outputs.criado != 'ja_existe' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run tentar-servidor.yml --repo "${{ github.repository }}" --ref main
