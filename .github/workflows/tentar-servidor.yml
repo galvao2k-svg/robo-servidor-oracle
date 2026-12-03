@@ -1,12 +1,11 @@
 # 03/12/2026: o agendamento do GitHub nunca disparou. Agora o robo gira sozinho:
 # cada rodada tenta por ate ~5h30 e, se nao conseguir, dispara a proxima rodada
 # com a chave interna do proprio GitHub (sem token pessoal).
+# Agendamento (schedule) retirado em 03/12/2026: o robo se mantem sozinho.
 # Para parar: Actions > Tentar criar servidor Oracle > ... > Disable workflow.
 name: Tentar criar servidor Oracle
 
 on:
-  schedule:
-    - cron: "3-59/10 * * * *"
   workflow_dispatch:
 
 concurrency:
