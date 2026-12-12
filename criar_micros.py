@@ -4,7 +4,7 @@
   - micro-n8n       -> n8n (automação)
   - micro-whatsapp  -> Evolution API (WhatsApp)
 Só cria o shape VM.Standard.E2.1.Micro, que é Always Free (no máximo 2 por conta).
-Se a máquina já existir, não faz nada. Disco de 50 GB cada (o limite gratuito é 200 GB no total).
+Se a máquina já existir, não faz nada. Quando faltar vaga, o fluxo tenta de novo a cada ~10 minutos. Disco de 50 GB cada (o limite gratuito é 200 GB no total).
 As credenciais vêm dos segredos do repositório; a chave SSH pública, do bucket privado "robo-config".
 """
 import os
@@ -94,9 +94,10 @@ for nome in NOMES:
         resumo(f"- **{nome}** criada e ligada (RUNNING), IP {ip_publico(inst.id)}")
         criadas += 1
     except oci.exceptions.ServiceError as e:
-        resumo(f"- **{nome}** não foi criada: {e.status} {e.code} - {str(e.message)[:120]}")
+        print(f"- {nome} não foi criada: {e.status} {e.code} - {str(e.message)[:120]}")
         falhas += 1
-    time.sleep(5)
+    time.sleep(60)  # pausa entre as duas para não estourar o limite de chamadas (erro 429)
 
 saida("criadas", str(criadas))
-sys.exit(0 if falhas == 0 else 1)
+saida("prontas", "true" if criadas == len(NOMES) else "false")
+print("As duas máquinas estão prontas." if criadas == len(NOMES) else "Ainda falta máquina; nova tentativa na próxima rodada.")
