@@ -1,27 +1,59 @@
 # 12/12/2026: cria as 2 maquinas pequenas Always Free (E2.1.Micro) enquanto a A1 nao sai.
-# Roda so quando disparado a mao (Actions > Criar maquinas pequenas > Run workflow).
+# Tambem falta vaga para elas; por isso o fluxo gira sozinho como o robo da A1:
+# tenta a cada ~10 min por ate ~5h30 e dispara a proxima rodada, ate as duas existirem.
+# Para parar: Actions > Criar maquinas pequenas > ... > Disable workflow.
 name: Criar maquinas pequenas
 
 on:
   workflow_dispatch:
 
+concurrency:
+  group: robo-micros
+  cancel-in-progress: false
+
 permissions:
   contents: read
+  issues: write
+  actions: write
 
 jobs:
   criar:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install --quiet oci
-      - env:
+      - id: micros
+        env:
           OCI_USER: ${{ secrets.OCI_USER }}
           OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
           OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
           OCI_KEY: ${{ secrets.OCI_KEY }}
           OCI_REGION: sa-saopaulo-1
-        run: python criar_micros.py
+        run: |
+          fim=$(( $(date +%s) + 330*60 ))
+          rodada=1
+          while [ "$(date +%s)" -lt "$fim" ]; do
+            echo "=== Rodada $rodada ($(date -u +%H:%M) UTC) ==="
+            python criar_micros.py || echo "Falha nesta rodada; tenta de novo."
+            if grep -q '^prontas=true$' "$GITHUB_OUTPUT"; then break; fi
+            rodada=$((rodada+1))
+            sleep 480
+          done
+      - if: steps.micros.outputs.prontas == 'true'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: "MAQUINAS PEQUENAS CRIADAS na Oracle",
+              body: "As maquinas micro-n8n e micro-whatsapp estao ligadas (IPs no resumo da rodada em Actions). Avise o Claude para seguir com a instalacao. Depois, desative este fluxo em Actions > Criar maquinas pequenas > Disable workflow."
+            })
+      - if: ${{ !cancelled() && steps.micros.outputs.prontas != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run criar-micros.yml --repo "${{ github.repository }}" --ref main
