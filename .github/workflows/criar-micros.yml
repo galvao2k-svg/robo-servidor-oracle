@@ -1,0 +1,27 @@
+# 12/12/2026: cria as 2 maquinas pequenas Always Free (E2.1.Micro) enquanto a A1 nao sai.
+# Roda so quando disparado a mao (Actions > Criar maquinas pequenas > Run workflow).
+name: Criar maquinas pequenas
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  criar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet oci
+      - env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          OCI_REGION: sa-saopaulo-1
+        run: python criar_micros.py
