@@ -1,0 +1,27 @@
+# 16/12/2026: prepara a rede e envia os scripts de instalacao das maquinas micro ao bucket.
+# Roda so quando disparado a mao (Actions > Preparar maquinas pequenas > Run workflow).
+name: Preparar maquinas pequenas
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preparar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet oci
+      - env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+          OCI_REGION: sa-saopaulo-1
+        run: python preparar_micros.py
