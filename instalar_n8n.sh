@@ -44,6 +44,8 @@ DUCK_SUB="${1:?informe o subdomínio do DuckDNS}"
 WHATS_IP="${2:?informe o IP interno da micro-whatsapp}"
 DOMINIO="${DUCK_SUB}.duckdns.org"
 read -rsp "Token do DuckDNS (copie do site duckdns.org; não aparece na tela): " DUCK_TOKEN; echo
+# A colagem às vezes traz espaços ou caracteres invisíveis: fica só com letras, números e traços.
+DUCK_TOKEN=$(printf "%s" "$DUCK_TOKEN" | tr -cd "A-Za-z0-9-"); echo "Token recebido com ${#DUCK_TOKEN} caracteres (o certo são 36)."; [ ${#DUCK_TOKEN} -eq 36 ] || { echo "Token inválido: rode de novo e cole outra vez."; exit 1; }
 
 echo "==> 1/5  Memória extra (2 GB em disco)"
 memoria_extra 2G
@@ -58,7 +60,7 @@ EOF
 chmod 700 "$PASTA/duckdns.sh"
 bash "$PASTA/duckdns.sh"
 echo "Resposta do DuckDNS: $(cat $PASTA/duckdns.log) (OK = funcionou)"
-( crontab -l 2>/dev/null | grep -v duckdns.sh ; echo "*/5 * * * * $PASTA/duckdns.sh >/dev/null 2>&1" ) | crontab -
+( crontab -l 2>/dev/null | grep -v duckdns.sh || true ; echo "*/5 * * * * $PASTA/duckdns.sh >/dev/null 2>&1" ) | crontab -
 
 echo "==> 4/5  Senhas e configuração"
 if [ ! -f "$PASTA/.env" ]; then
@@ -185,13 +187,13 @@ services:
       - N8N_HOST=${DOMINIO}
       - N8N_PORT=5678
       - N8N_PROTOCOL=https
-      - WEBHOOK_URL=https://${DOMINIO}/
+      - N8N_WEBHOOK_URL=https://${DOMINIO}/
       - N8N_PROXY_HOPS=1
       - N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY}
       - GENERIC_TIMEZONE=America/Sao_Paulo
       - TZ=America/Sao_Paulo
       - N8N_DIAGNOSTICS_ENABLED=false
-      - N8N_RUNNERS_ENABLED=true
+      - N8N_RUNNERS_GRANT_TOKEN_TTL=180
       - EXECUTIONS_DATA_PRUNE=true
       - EXECUTIONS_DATA_MAX_AGE=168
       - NODE_OPTIONS=--max-old-space-size=512
